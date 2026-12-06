@@ -10,7 +10,7 @@ Dictate into text fields on supported websites. Rambler Voice records audio in t
 
 Rambler Voice is injected automatically on websites after installation. No per-site Enable step is required.
 
-Chrome asks for broad website access because the extension needs to detect focused text fields and display the microphone button. The extension only starts speech recognition after you press the microphone button or use **Ctrl + Alt + H**.
+Chrome asks for broad website access because the extension needs to detect focused text fields and display the microphone button. The extension only accesses the microphone after you press the microphone button or use **Ctrl + Alt + H**.
 
 Chrome restricts extensions on certain pages. Rambler Voice cannot run on browser-internal pages such as `chrome://`, the Chrome Web Store, and other protected pages.
 
@@ -31,7 +31,7 @@ Chrome restricts extensions on certain pages. Rambler Voice cannot run on browse
 4. Gemini listens to the original audio, cleans up the speech, and returns a structured result. Rambler Voice inserts it at the original caret or applies an explicit voice-editing command.
 5. If audio recording is unavailable, Rambler falls back to browser speech recognition.
 
-Use the extension popup to choose the recognition language or open the Gemini window.
+Use the extension popup to choose the spoken language or open the Gemini window.
 
 ## Audio recording
 
