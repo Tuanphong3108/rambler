@@ -1093,8 +1093,11 @@ function snapDoc(cb) {
         bubbles: true,
         cancelable: true
       }));
-      if (await waitForUploadedFile(file.name, 60000)) return { ok: true };
-      return { ok: false, message: "Gemini không nhận file âm thanh được dán. Có thể giao diện hiện tại không hỗ trợ paste audio." };
+      // Gemini nhận file qua paste nhưng trạng thái upload không phải lúc nào
+      // cũng xuất hiện trong DOM. Chờ ngắn rồi để runAsk gửi prompt; Gemini sẽ
+      // tự chờ file đính kèm hoàn tất trước khi xử lý.
+      await sleep(2000);
+      return { ok: true };
     } catch (issue) {
       console.warn("Rambler Voice: could not paste audio file", issue);
       return { ok: false, message: "Không thể giả lập paste file âm thanh vào Gemini." };
@@ -1106,26 +1109,13 @@ function snapDoc(cb) {
       const binary = atob(audioBase64);
       const bytes = new Uint8Array(binary.length);
       for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
-      const file = new File([bytes], fileName || "rambler-recording.webm", { type: mimeType || "audio/webm" });
-      let input = await waitForFileInput(1500);
-      if (!input) {
-        const addButton = findAddFilesButton();
-        if (addButton) addButton.click();
-        input = await waitForFileInput(5000);
-      }
-      if (input) {
-        const transfer = new DataTransfer();
-        transfer.items.add(file);
-        input.files = transfer.files;
-        input.dispatchEvent(new Event("input", { bubbles: true }));
-        input.dispatchEvent(new Event("change", { bubbles: true }));
-        if (await waitForUploadedFile(file.name, 60000)) return { ok: true };
-        console.warn("Rambler Voice: file input did not confirm upload; trying paste fallback");
-      }
+      const file = new File([bytes], fileName || "rambler-recording.wav", { type: mimeType || "audio/wav" });
+      // Dùng một đường duy nhất: paste file, đợi 2 giây, sau đó runAsk sẽ gửi prompt.
+      // Tránh upload qua input trước rồi paste lần nữa khi DOM không xác nhận được.
       return await pasteAudioFile(file);
     } catch (issue) {
-      console.warn("Rambler Voice: could not attach audio file", issue);
-      return { ok: false, message: "Không thể đính kèm hoặc paste file âm thanh vào Gemini." };
+      console.warn("Rambler Voice: could not paste audio file", issue);
+      return { ok: false, message: "Không thể paste file âm thanh vào Gemini." };
     }
   }
   async function runAsk(prompt) {
