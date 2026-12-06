@@ -30,13 +30,13 @@
       const spell = await getVietnameseSpellchecker();
       if (!spell || !spell.loaded)
         return [];
-      const tokens = text.match(/[\\p{L}\\p{M}]+(?:[-’'][\\p{L}\\p{M}]+)*/gu) ?? [];
+      const tokens = text.match(/[\p{L}\p{M}]+(?:[-’'][\p{L}\p{M}]+)*/gu) ?? [];
       const seen = new Set();
       const hints = [];
       for (const token of tokens) {
         if (token.length < 3 || /[-’']/.test(token) || token !== token.toLowerCase())
           continue;
-        if (!/[\\u00C0-\\u024F\\u1E00-\\u1EFF]/u.test(token))
+        if (!/[\u00C0-\u024F\u1E00-\u1EFF]/u.test(token))
           continue;
         const word = token.normalize("NFC");
         if (seen.has(word) || spell.check(word))
