@@ -1038,6 +1038,77 @@ function snapDoc(cb) {
       return { mode: value.mode, text: value.text };
     } catch { return null; }
   }
+  async function waitForFileInput(limitMs = 12000) {
+    const started = Date.now();
+    while (Date.now() - started < limitMs) {
+      const input = Array.from(document.querySelectorAll('input[type="file"]')).find((node) => node instanceof HTMLInputElement);
+      if (input) return input;
+      await sleep(250);
+    }
+    return null;
+  }
+  function findAddFilesButton() {
+    const selectors = [
+      'button[aria-label*="Add files" i]',
+      'button[aria-label*="Upload files" i]',
+      'button[aria-label*="Tải tệp lên" i]',
+      'button[aria-label*="Đính kèm" i]',
+      '[data-tooltip*="Add files" i]',
+      '[data-tooltip*="Upload files" i]'
+    ];
+    for (const selector of selectors) {
+      const node = document.querySelector(selector);
+      if (node instanceof HTMLElement) return node.closest("button") || node;
+    }
+    return null;
+  }
+  async function waitForUploadedFile(fileName, limitMs = 60000) {
+    const started = Date.now();
+    let seen = false;
+    let stableSince = 0;
+    while (Date.now() - started < limitMs) {
+      const bodyText = document.body?.innerText || "";
+      const hasName = bodyText.includes(fileName) || Array.from(document.querySelectorAll("[aria-label], [title]")).some((node) =>
+        String(node.getAttribute("aria-label") || node.getAttribute("title") || "").includes(fileName)
+      );
+      if (hasName) {
+        seen = true;
+        if (stableSince === 0) stableSince = Date.now();
+        const uploading = document.querySelector('[aria-label*="uploading" i], [aria-label*="đang tải" i], [class*="upload-progress" i], [role="progressbar"]');
+        if (!uploading && Date.now() - stableSince >= 1200) return true;
+      } else if (seen) stableSince = 0;
+      await sleep(400);
+    }
+    return false;
+  }
+  async function attachAudioFile(audioBase64, mimeType, fileName) {
+    if (!audioBase64 || audioBase64.length > 24 * 1024 * 1024) return { ok: false, message: "File âm thanh trống hoặc quá lớn." };
+    let input = await waitForFileInput(1500);
+    if (!input) {
+      const addButton = findAddFilesButton();
+      if (addButton) addButton.click();
+      input = await waitForFileInput(10000);
+    }
+    if (!input) return { ok: false, message: "Không tìm thấy nút tải file của Gemini. Giao diện Gemini có thể đã thay đổi." };
+    try {
+      const binary = atob(audioBase64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+      const file = new File([bytes], fileName || "rambler-recording.webm", { type: mimeType || "audio/webm" });
+      const transfer = new DataTransfer();
+      transfer.items.add(file);
+      input.files = transfer.files;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      if (!await waitForUploadedFile(file.name, 60000)) {
+        return { ok: false, message: "Gemini chưa xác nhận file đã tải lên. Hãy kiểm tra cửa sổ Gemini rồi thử lại." };
+      }
+      return { ok: true };
+    } catch (issue) {
+      console.warn("Rambler Voice: could not attach audio file", issue);
+      return { ok: false, message: "Không thể đính kèm file âm thanh vào Gemini." };
+    }
+  }
   async function runAsk(prompt) {
     if (!prompt.trim()) {
       return { ok: false, message: "Ch\u01B0a c\xF3 n\u1ED9i dung n\xE0o \u0111\u1EC3 Gemini x\u1EED l\xFD." };
@@ -1070,6 +1141,15 @@ function snapDoc(cb) {
     if (kind === "GEMINI_PING") {
       sendResponse({ ready: true });
       return false;
+    }
+    if (kind === "GEMINI_ASK_AUDIO") {
+      const audioBase64 = String(message.audioBase64 ?? "");
+      const mimeType = String(message.mimeType || "audio/webm");
+      const fileName = String(message.fileName || "rambler-recording.webm");
+      const prompt = String(message.prompt ?? "");
+      attachAudioFile(audioBase64, mimeType, fileName).then((attached) => attached.ok ? runAsk(prompt) : attached)
+        .then(sendResponse).catch(() => sendResponse({ ok: false, message: "Gemini gặp lỗi khi nhận file âm thanh." }));
+      return true;
     }
     if (kind === "GEMINI_ASK") {
       const prompt = message.prompt ?? "";
