@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Rambler Voice",
   "description": "Dictate into any text box and let your own Gemini session tidy the words before they are typed in.",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "permissions": [
     "storage",
     "scripting",
@@ -26,6 +26,7 @@
         "<all_urls>"
       ],
       "js": [
+        "vendor/typo.js",
         "content.js"
       ],
       "css": [
