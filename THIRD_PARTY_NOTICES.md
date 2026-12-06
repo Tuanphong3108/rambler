@@ -8,6 +8,6 @@
 
 ## Vietnamese Hunspell dictionary
 - Project: https://github.com/1ec5/hunspell-vi
-- Files: `dictionaries/vi-DauMoi.aff` and `dictionaries/vi-DauMoi.dic`
+- Files: `dictionaries/vi-DauMoi/vi-DauMoi.aff` and `dictionaries/vi-DauMoi/vi-DauMoi.dic`
 - Dictionary word list: GPLv2, originating from the GNU Aspell Vietnamese dictionary and the Free Vietnamese Dictionary Project maintained by Hồ Ngọc Đức.
 - The dictionary is used only as a spelling hint source. It does not automatically replace recognized words.
