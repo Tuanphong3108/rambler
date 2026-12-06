@@ -1029,12 +1029,21 @@ function snapDoc(cb) {
     }
     return lastText || null;
   }
+  function parseStructuredResult(raw) {
+    const text = String(raw ?? "").trim(), start = text.indexOf("{"), end = text.lastIndexOf("}");
+    if (start < 0 || end <= start) return null;
+    try {
+      const value = JSON.parse(text.slice(start, end + 1));
+      if (!value || (value.mode !== "insert" && value.mode !== "replace") || typeof value.text !== "string") return null;
+      return { mode: value.mode, text: value.text };
+    } catch { return null; }
+  }
   async function runAsk(prompt) {
     if (!prompt.trim()) {
       return { ok: false, message: "Ch\u01B0a c\xF3 n\u1ED9i dung n\xE0o \u0111\u1EC3 Gemini x\u1EED l\xFD." };
     }
     const beforeCount = responseNodes().length;
-    const editor = await waitForElement(INPUT_SELECTORS, 2e4);
+    const editor = await waitForElement(INPUT_SELECTORS, 45e3)
     if (!editor) {
       return { ok: false, message: "Ch\u01B0a th\u1EA5y \xF4 so\u1EA1n tin c\u1EE7a Gemini. H\xE3y m\u1EDF c\u1EEDa s\u1ED5 Gemini b\u1EB1ng bi\u1EC3u t\u01B0\u1EE3ng extension r\u1ED3i th\u1EED l\u1EA1i." };
     }
@@ -1052,7 +1061,9 @@ function snapDoc(cb) {
     if (!answer) {
       return { ok: false, message: "Gemini ch\u01B0a tr\u1EA3 l\u1EDDi xong. H\xE3y m\u1EDF c\u1EEDa s\u1ED5 Gemini b\u1EB1ng bi\u1EC3u t\u01B0\u1EE3ng extension \u0111\u1EC3 xem r\u1ED3i th\u1EED l\u1EA1i." };
     }
-    return { ok: true, text: answer };
+    const result = parseStructuredResult(answer);
+    if (!result) return { ok: false, message: "Gemini trả về định dạng không hợp lệ. Transcript gốc vẫn được giữ để Rambler chèn dự phòng." };
+    return { ok: true, result };
   }
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     const kind = message?.type;
