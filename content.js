@@ -554,7 +554,7 @@
       return;
     }
     try {
-      const mimeType = blob.type || "audio/webm";
+      const mimeType = (blob.type || "audio/webm").split(";")[0];
       const reply = await chrome.runtime.sendMessage({
         type: "GEMINI_AUDIO_REQUEST",
         audioBase64: await blobToBase64(blob),
