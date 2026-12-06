@@ -9,6 +9,12 @@
   var wantRecording = false;
   var finalText = "";
   var interimText = "";
+  var mediaRecorder = null;
+  var mediaStream = null;
+  var audioChunks = [];
+  var audioStopPromise = null;
+  var resolveAudioStop = null;
+  var discardAudio = false;
   var busy = false;
   var noteTimer = 0;
   var vietnameseSpellcheckerPromise = null;
@@ -353,23 +359,18 @@
       }
     }, 6e3);
   }
-  async function startRecording() {
-    if (busy)
-      return;
-    if (!field || !document.contains(field)) {
-      hideMic();
-      showNote("H\xE3y b\u1EA5m v\xE0o \xF4 b\u1EA1n mu\u1ED1n \u0111i\u1EC1n tr\u01B0\u1EDBc, r\u1ED3i b\u1EA5m bi\u1EC3u t\u01B0\u1EE3ng micro nh\xE9.");
-      return;
+  function stopAudioTracks() {
+    if (mediaStream) {
+      for (const track of mediaStream.getTracks()) track.stop();
+      mediaStream = null;
     }
+  }
+  function startSpeechRecognition(lang) {
     const Constructor = recognizerConstructor();
     if (!Constructor) {
-      hideMic();
-      showNote("Tr\xECnh duy\u1EC7t n\xE0y ch\u01B0a h\u1ED7 tr\u1EE3 nh\u1EADp b\u1EB1ng gi\u1ECDng n\xF3i. B\u1EA1n h\xE3y d\xF9ng Chrome tr\xEAn m\xE1y t\xEDnh r\u1ED3i th\u1EED l\u1EA1i.");
-      return;
+      showNote("Thiết bị này không hỗ trợ ghi âm hoặc nhận dạng giọng nói. Hãy thử Chrome mới hơn nhé.");
+      return false;
     }
-    const lang = await listenLanguage();
-    if (busy || !field || !document.contains(field))
-      return;
     const rec = new Constructor();
     rec.lang = lang;
     rec.continuous = true;
@@ -382,113 +383,238 @@
       for (let i = event.resultIndex; i < event.results.length; i += 1) {
         const item = event.results[i];
         const heard = item[0]?.transcript ?? "";
-        if (item.isFinal)
-          finalText += `${heard} `;
-        else
-          interimText += heard;
+        if (item.isFinal) finalText += `${heard} `;
+        else interimText += heard;
       }
     };
     rec.onerror = (event) => {
       const code = event.error;
       if (code === "aborted" || recognizer !== rec || !wantRecording) {
-        if (recognizer === rec)
-          recognizer = null;
+        if (recognizer === rec) recognizer = null;
         return;
       }
       wantRecording = false;
       recognizer = null;
-      if (code === "not-allowed" || code === "service-not-allowed") {
-        showNote("Ch\u01B0a \u0111\u01B0\u1EE3c ph\xE9p d\xF9ng micro. H\xE3y b\u1EA5m Cho ph\xE9p khi Chrome h\u1ECFi, r\u1ED3i th\u1EED l\u1EA1i.");
-      } else if (code === "no-speech") {
-        showNote("Kh\xF4ng nghe th\u1EA5y gi\u1ECDng n\xF3i. H\xE3y n\xF3i l\u1EA1i g\u1EA7n micro h\u01A1n r\u1ED3i th\u1EED l\u1EA1i.");
-      } else if (code === "audio-capture") {
-        showNote("Kh\xF4ng t\xECm th\u1EA5y micro. H\xE3y ki\u1EC3m tra micro c\u1EE7a m\xE1y r\u1ED3i th\u1EED l\u1EA1i.");
-      } else {
-        showNote("Kh\xF4ng thu \u0111\u01B0\u1EE3c gi\u1ECDng n\xF3i l\u1EA7n n\xE0y. H\xE3y th\u1EED l\u1EA1i nh\xE9.");
-      }
-      if (field)
-        showMic();
+      if (code === "not-allowed" || code === "service-not-allowed") showNote("Chưa được phép dùng micro. Hãy kiểm tra quyền micro của trang rồi thử lại.");
+      else if (code === "no-speech") showNote("Không nghe thấy giọng nói. Hãy nói lại rồi thử nhé.");
+      else if (code === "audio-capture") showNote("Không tìm thấy micro. Hãy kiểm tra micro của máy nhé.");
+      else showNote("Không thu được giọng nói lần này. Hãy thử lại nhé.");
+      if (field) showMic();
     };
     rec.onend = () => {
       if (wantRecording && recognizer === rec) {
-        try {
-          rec.start();
-        } catch {
+        try { rec.start(); }
+        catch {
           wantRecording = false;
           recognizer = null;
-          showNote("Micro \u0111\xE3 d\u1EEBng. H\xE3y b\u1EA5m v\xE0o bi\u1EC3u t\u01B0\u1EE3ng micro \u0111\u1EC3 n\xF3i l\u1EA1i.");
+          showNote("Micro đã dừng. Hãy bấm biểu tượng micro để nói lại.");
         }
       }
     };
     recognizer = rec;
-    try {
-      rec.start();
-    } catch {
+    try { rec.start(); }
+    catch {
       recognizer = null;
       wantRecording = false;
-      showNote("Kh\xF4ng b\u1EADt \u0111\u01B0\u1EE3c micro l\xFAc n\xE0y. H\xE3y th\u1EED l\u1EA1i sau v\xE0i gi\xE2y.");
-      return;
+      showNote("Không bật được micro lúc này. Hãy thử lại sau vài giây.");
+      return false;
     }
     hideMic();
     showRecordingToast();
+    return true;
+  }
+  async function startRecording() {
+    if (busy) return;
+    if (!field || !document.contains(field)) {
+      hideMic();
+      showNote("Hãy bấm vào ô bạn muốn điền trước, rồi bấm biểu tượng micro nhé.");
+      return;
+    }
+    const lang = await listenLanguage();
+    if (busy || !field || !document.contains(field)) return;
+    if (typeof MediaRecorder === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      startSpeechRecognition(lang);
+      return;
+    }
+    try {
+      mediaStream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+      });
+      if (busy || !field || !document.contains(field)) {
+        stopAudioTracks();
+        return;
+      }
+      const candidates = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus"];
+      const mimeType = candidates.find((type) => MediaRecorder.isTypeSupported?.(type)) || "";
+      mediaRecorder = mimeType ? new MediaRecorder(mediaStream, { mimeType }) : new MediaRecorder(mediaStream);
+      audioChunks = [];
+      discardAudio = false;
+      audioStopPromise = new Promise((resolve) => { resolveAudioStop = resolve; });
+      mediaRecorder.ondataavailable = (event) => {
+        if (event.data && event.data.size > 0) audioChunks.push(event.data);
+      };
+      mediaRecorder.onerror = () => {
+        discardAudio = true;
+        try { if (mediaRecorder?.state !== "inactive") mediaRecorder.stop(); } catch {}
+        showNote("Không thu được file âm thanh. Hãy thử bấm micro lại nhé.");
+        if (field) showMic();
+      };
+      mediaRecorder.onstop = () => {
+        const type = mediaRecorder?.mimeType || audioChunks[0]?.type || "audio/webm";
+        const blob = discardAudio ? null : new Blob(audioChunks, { type });
+        if (resolveAudioStop) resolveAudioStop(blob);
+        resolveAudioStop = null;
+        audioChunks = [];
+        mediaRecorder = null;
+        stopAudioTracks();
+      };
+      mediaRecorder.start(1000);
+      hideMic();
+      showRecordingToast();
+    } catch (issue) {
+      stopAudioTracks();
+      mediaRecorder = null;
+      console.warn("Rambler Voice: audio recording unavailable; using speech recognition fallback", issue);
+      startSpeechRecognition(lang);
+    }
   }
   function stopRecognizers() {
     wantRecording = false;
     const rec = recognizer;
     recognizer = null;
-    if (rec) {
-      try {
-        rec.abort();
-      } catch {
-      }
+    if (rec) { try { rec.abort(); } catch {} }
+  }
+  async function finishAudioRecording(discard = false) {
+    discardAudio = discard;
+    const recorder = mediaRecorder;
+    if (recorder && recorder.state !== "inactive") {
+      try { recorder.stop(); } catch {}
+    } else if (!recorder && resolveAudioStop) {
+      resolveAudioStop(null);
+      resolveAudioStop = null;
     }
+    stopAudioTracks();
+    if (!audioStopPromise) return null;
+    const pending = audioStopPromise;
+    audioStopPromise = null;
+    return await pending;
   }
   function cancelRecording() {
     stopRecognizers();
+    if (mediaRecorder) void finishAudioRecording(true);
+    else stopAudioTracks();
     finalText = "";
     interimText = "";
     hideToast();
-    if (field)
-      showMic();
+    if (field) showMic();
+  }
+  async function blobToBase64(blob) {
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    let binary = "";
+    for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+      binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+    }
+    return btoa(binary);
+  }
+  function fileExtensionForMime(mimeType) {
+    if (/ogg/i.test(mimeType)) return "ogg";
+    if (/mp4|m4a/i.test(mimeType)) return "m4a";
+    return "webm";
+  }
+  function handleGeminiReply(reply, fallbackText, snapshot, target) {
+    busy = false;
+    const result = reply?.result;
+    if (reply?.ok && result && typeof result.text === "string" && (result.mode === "insert" || result.mode === "replace")) {
+      hideToast();
+      if (target && document.contains(target)) {
+        if (result.mode === "replace") replaceFieldText(target, result.text);
+        else { restoreFieldSnapshot(target, snapshot); insertText(target, result.text); }
+      } else showNote("Ô nhập ban đầu không còn trên trang. Hãy chọn lại ô cần điền rồi nói lại nhé.");
+      if (field) showMic();
+      return;
+    }
+    if (fallbackText) insertSpokenWords(fallbackText, reply?.message, snapshot);
+    else {
+      hideToast();
+      showNote(reply?.message || "Gemini chưa xử lý được audio. Hãy thử ghi âm lại nhé.");
+      if (field) showMic();
+    }
+  }
+  async function sendAudioToGemini(blob, target, snapshot, lang) {
+    if (!blob || blob.size === 0) {
+      busy = false;
+      showNote("Bản ghi âm trống. Hãy thử nói lại nhé.");
+      if (field) showMic();
+      return;
+    }
+    if (blob.size > 18 * 1024 * 1024) {
+      busy = false;
+      showNote("File ghi âm quá lớn để gửi an toàn. Hãy chia lời nói thành đoạn ngắn hơn nhé.");
+      if (field) showMic();
+      return;
+    }
+    try {
+      const mimeType = blob.type || "audio/webm";
+      const reply = await chrome.runtime.sendMessage({
+        type: "GEMINI_AUDIO_REQUEST",
+        audioBase64: await blobToBase64(blob),
+        mimeType,
+        fileName: `rambler-recording.${fileExtensionForMime(mimeType)}`,
+        language: lang,
+        fieldContext: snapshot ? snapshot.context : {}
+      });
+      handleGeminiReply(reply, "", snapshot, target);
+    } catch (issue) {
+      console.warn("Rambler Voice: audio upload request failed", issue);
+      handleGeminiReply({ ok: false, message: "Không gửi được file âm thanh tới Gemini." }, "", snapshot, target);
+    }
   }
   async function sendToGemini() {
-    const spoken = `${finalText} ${interimText}`.replace(/\s+/g, " ").trim();
-    stopRecognizers(); finalText = ""; interimText = "";
-    if (!spoken) { showNote("Chưa nghe được nội dung nào. Hãy bấm biểu tượng micro và nói lại nhé."); if (field) showMic(); return; }
-    busy = true; hideMic(); showLoadingToast();
+    if (mediaRecorder) {
+      stopRecognizers();
+      busy = true;
+      hideMic();
+      showLoadingToast();
+      const target = field && document.contains(field) ? field : null;
+      const snapshot = target ? captureFieldSnapshot(target) : null;
+      const blob = await finishAudioRecording(false);
+      const lang = await listenLanguage();
+      await sendAudioToGemini(blob, target, snapshot, lang);
+      return;
+    }
+    const spoken = `${finalText} ${interimText}`.replace(/\\s+/g, " ").trim();
+    stopRecognizers();
+    finalText = "";
+    interimText = "";
+    if (!spoken) {
+      showNote("Chưa nghe được nội dung nào. Hãy bấm biểu tượng micro và nói lại nhé.");
+      if (field) showMic();
+      return;
+    }
+    busy = true;
+    hideMic();
+    showLoadingToast();
     const target = field && document.contains(field) ? field : null;
     const snapshot = target ? captureFieldSnapshot(target) : null;
     const spellingHints = await collectDictionaryHints(spoken);
     const fieldContext = snapshot ? snapshot.context : {};
     chrome.runtime.sendMessage({ type: "GEMINI_REQUEST", text: spoken, spellingHints, fieldContext }).then((reply) => {
-      busy = false;
-      const result = reply?.result;
-      if (reply?.ok && result && typeof result.text === "string" && (result.mode === "insert" || result.mode === "replace")) {
-        hideToast();
-        if (target && document.contains(target)) {
-          if (result.mode === "replace") replaceFieldText(target, result.text);
-          else { restoreFieldSnapshot(target, snapshot); insertText(target, result.text); }
-        } else showNote("Ô nhập ban đầu không còn trên trang. Hãy chọn lại ô cần điền rồi nói lại nhé.");
-        if (field) showMic();
-        return;
-      }
-      insertSpokenWords(spoken, reply?.message, snapshot);
-    }).catch(() => { busy = false; insertSpokenWords(spoken, "", snapshot); });
+      handleGeminiReply(reply, spoken, snapshot, target);
+    }).catch(() => handleGeminiReply({ ok: false }, spoken, snapshot, target));
   }
   function insertSpokenWords(spoken, reason, snapshot = null) {
     console.log("[PT-DIAG] typing the words as heard, Gemini cleanup skipped");
     const target = field && document.contains(field) ? field : null;
     hideToast();
     if (!target) {
-      showNote("\xD4 nh\u1EADp ban \u0111\u1EA7u kh\xF4ng c\xF2n tr\xEAn trang. H\xE3y b\u1EA5m v\xE0o \xF4 c\u1EA7n \u0111i\u1EC1n r\u1ED3i n\xF3i l\u1EA1i nh\xE9.");
+      showNote("Ô nhập ban đầu không còn trên trang. Hãy bấm vào ô cần điền rồi nói lại nhé.");
       return;
     }
     if (snapshot) restoreFieldSnapshot(target, snapshot);
     insertText(target, spoken);
-    const why = reason && reason.trim() ? reason.trim() : "C\xE2u ch\u1EEF ch\u01B0a \u0111\u01B0\u1EE3c Gemini l\xE0m s\u1EA1ch l\u1EA7n n\xE0y.";
-    showNote(`\u0110\xE3 \u0111i\u1EC1n \u0111\xFAng l\u1EDDi b\u1EA1n n\xF3i. ${why}`);
-    if (field)
-      showMic();
+    const why = reason && reason.trim() ? reason.trim() : "Câu chữ chưa được Gemini làm sạch lần này.";
+    showNote(`Đã điền đúng lời bạn nói. ${why}`);
+    if (field) showMic();
   }
   function getFieldText(target) {
     if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return target.value;
