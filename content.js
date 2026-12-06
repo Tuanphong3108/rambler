@@ -453,39 +453,29 @@
   }
   async function sendToGemini() {
     const spoken = `${finalText} ${interimText}`.replace(/\s+/g, " ").trim();
-    stopRecognizers();
-    finalText = "";
-    interimText = "";
-    if (!spoken) {
-      showNote("Ch\u01B0a nghe \u0111\u01B0\u1EE3c n\u1ED9i dung n\xE0o. H\xE3y b\u1EA5m bi\u1EC3u t\u01B0\u1EE3ng micro v\xE0 n\xF3i l\u1EA1i nh\xE9.");
-      if (field)
-        showMic();
-      return;
-    }
-    busy = true;
-    hideMic();
-    showLoadingToast();
+    stopRecognizers(); finalText = ""; interimText = "";
+    if (!spoken) { showNote("Chưa nghe được nội dung nào. Hãy bấm biểu tượng micro và nói lại nhé."); if (field) showMic(); return; }
+    busy = true; hideMic(); showLoadingToast();
+    const target = field && document.contains(field) ? field : null;
+    const snapshot = target ? captureFieldSnapshot(target) : null;
     const spellingHints = await collectDictionaryHints(spoken);
-    chrome.runtime.sendMessage({ type: "GEMINI_REQUEST", text: spoken, spellingHints }).then((reply) => {
+    const fieldContext = snapshot ? snapshot.context : {};
+    chrome.runtime.sendMessage({ type: "GEMINI_REQUEST", text: spoken, spellingHints, fieldContext }).then((reply) => {
       busy = false;
-      const clean = typeof reply?.text === "string" ? reply.text.trim() : "";
-      if (reply?.ok && clean) {
+      const result = reply?.result;
+      if (reply?.ok && result && typeof result.text === "string" && (result.mode === "insert" || result.mode === "replace")) {
         hideToast();
-        if (field && document.contains(field))
-          insertText(field, clean);
-        else
-          showNote("\xD4 nh\u1EADp ban \u0111\u1EA7u kh\xF4ng c\xF2n tr\xEAn trang. H\xE3y b\u1EA5m v\xE0o \xF4 c\u1EA7n \u0111i\u1EC1n r\u1ED3i n\xF3i l\u1EA1i nh\xE9.");
-        if (field)
-          showMic();
+        if (target && document.contains(target)) {
+          if (result.mode === "replace") replaceFieldText(target, result.text);
+          else { restoreFieldSnapshot(target, snapshot); insertText(target, result.text); }
+        } else showNote("Ô nhập ban đầu không còn trên trang. Hãy chọn lại ô cần điền rồi nói lại nhé.");
+        if (field) showMic();
         return;
       }
-      insertSpokenWords(spoken, reply?.message);
-    }).catch(() => {
-      busy = false;
-      insertSpokenWords(spoken, "");
-    });
+      insertSpokenWords(spoken, reply?.message, snapshot);
+    }).catch(() => { busy = false; insertSpokenWords(spoken, "", snapshot); });
   }
-  function insertSpokenWords(spoken, reason) {
+  function insertSpokenWords(spoken, reason, snapshot = null) {
     console.log("[PT-DIAG] typing the words as heard, Gemini cleanup skipped");
     const target = field && document.contains(field) ? field : null;
     hideToast();
@@ -493,11 +483,57 @@
       showNote("\xD4 nh\u1EADp ban \u0111\u1EA7u kh\xF4ng c\xF2n tr\xEAn trang. H\xE3y b\u1EA5m v\xE0o \xF4 c\u1EA7n \u0111i\u1EC1n r\u1ED3i n\xF3i l\u1EA1i nh\xE9.");
       return;
     }
+    if (snapshot) restoreFieldSnapshot(target, snapshot);
     insertText(target, spoken);
     const why = reason && reason.trim() ? reason.trim() : "C\xE2u ch\u1EEF ch\u01B0a \u0111\u01B0\u1EE3c Gemini l\xE0m s\u1EA1ch l\u1EA7n n\xE0y.";
     showNote(`\u0110\xE3 \u0111i\u1EC1n \u0111\xFAng l\u1EDDi b\u1EA1n n\xF3i. ${why}`);
     if (field)
       showMic();
+  }
+  function getFieldText(target) {
+    if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return target.value;
+    return target.innerText ?? target.textContent ?? "";
+  }
+  function captureFieldSnapshot(target) {
+    const value = getFieldText(target);
+    if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
+      const start = target.selectionStart ?? value.length, end = target.selectionEnd ?? start;
+      return { context: { value, selectedText: value.slice(start, end), hasSelection: end > start }, start, end, range: null };
+    }
+    let range = null, selectedText = "";
+    const selection = window.getSelection();
+    if (selection && selection.rangeCount) {
+      const current = selection.getRangeAt(0);
+      if (target.contains(current.commonAncestorContainer)) { range = current.cloneRange(); selectedText = selection.toString(); }
+    }
+    return { context: { value, selectedText, hasSelection: Boolean(selectedText) }, start: null, end: null, range };
+  }
+  function restoreFieldSnapshot(target, snapshot) {
+    if (!snapshot) return;
+    target.focus();
+    if ((target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) && typeof snapshot.start === "number") {
+      try { target.setSelectionRange(snapshot.start, snapshot.end); } catch {}
+    } else if (snapshot.range) {
+      const selection = window.getSelection();
+      if (selection) { try { selection.removeAllRanges(); selection.addRange(snapshot.range); } catch {} }
+    }
+  }
+  function replaceFieldText(target, text) {
+    if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
+      const proto = target instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+      const setter = Object.getOwnPropertyDescriptor(proto, "value")?.set;
+      if (setter) setter.call(target, text); else target.value = text;
+      target.setSelectionRange(text.length, text.length);
+      target.dispatchEvent(new Event("input", { bubbles: true }));
+      target.dispatchEvent(new Event("change", { bubbles: true }));
+      target.focus(); return;
+    }
+    target.focus(); target.textContent = text;
+    const range = document.createRange(); range.selectNodeContents(target); range.collapse(false);
+    const selection = window.getSelection();
+    if (selection) { selection.removeAllRanges(); selection.addRange(range); }
+    target.dispatchEvent(new InputEvent("input", { bubbles: true, data: text, inputType: "insertText" }));
+    target.dispatchEvent(new Event("change", { bubbles: true }));
   }
   function insertText(target, text) {
     if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
