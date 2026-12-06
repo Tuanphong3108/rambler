@@ -1088,14 +1088,11 @@ function snapDoc(cb) {
       const transfer = new DataTransfer();
       transfer.items.add(file);
       editor.focus();
-      const pasted = editor.dispatchEvent(new ClipboardEvent("paste", {
+      editor.dispatchEvent(new ClipboardEvent("paste", {
         clipboardData: transfer,
         bubbles: true,
         cancelable: true
       }));
-      if (!pasted) {
-        return { ok: false, message: "Gemini đã chặn thao tác paste file âm thanh." };
-      }
       if (await waitForUploadedFile(file.name, 60000)) return { ok: true };
       return { ok: false, message: "Gemini không nhận file âm thanh được dán. Có thể giao diện hiện tại không hỗ trợ paste audio." };
     } catch (issue) {
