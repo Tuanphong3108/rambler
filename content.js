@@ -521,6 +521,52 @@
     if (/mp4|m4a/i.test(mimeType)) return "m4a";
     return "webm";
   }
+  async function normalizeAudioToWav(blob) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass || typeof OfflineAudioContext === "undefined") {
+      throw new Error("Web Audio API is unavailable");
+    }
+    const decoder = new AudioContextClass();
+    try {
+      const decoded = await decoder.decodeAudioData(await blob.arrayBuffer());
+      const sampleRate = 16000;
+      const frameCount = Math.max(1, Math.ceil(decoded.duration * sampleRate));
+      const offline = new OfflineAudioContext(1, frameCount, sampleRate);
+      const source = offline.createBufferSource();
+      source.buffer = decoded;
+      source.connect(offline.destination);
+      source.start(0);
+      const rendered = await offline.startRendering();
+      const samples = rendered.getChannelData(0);
+      const wavBuffer = new ArrayBuffer(44 + samples.length * 2);
+      const view = new DataView(wavBuffer);
+      const writeString = (offset, value) => {
+        for (let i = 0; i < value.length; i += 1) view.setUint8(offset + i, value.charCodeAt(i));
+      };
+      writeString(0, "RIFF");
+      view.setUint32(4, 36 + samples.length * 2, true);
+      writeString(8, "WAVE");
+      writeString(12, "fmt ");
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeString(36, "data");
+      view.setUint32(40, samples.length * 2, true);
+      let offset = 44;
+      for (let i = 0; i < samples.length; i += 1) {
+        const sample = Math.max(-1, Math.min(1, samples[i]));
+        view.setInt16(offset, sample < 0 ? sample * 32768 : sample * 32767, true);
+        offset += 2;
+      }
+      return { blob: new Blob([wavBuffer], { type: "audio/wav" }), duration: decoded.duration };
+    } finally {
+      await decoder.close().catch(() => {});
+    }
+  }
   function handleGeminiReply(reply, fallbackText, snapshot, target) {
     busy = false;
     const result = reply?.result;
@@ -554,12 +600,40 @@
       return;
     }
     try {
-      const mimeType = (blob.type || "audio/webm").split(";")[0];
+      let uploadBlob = blob;
+      let mimeType = (blob.type || "audio/webm").split(";")[0];
+      let fileName = `rambler-recording-${Date.now()}.${fileExtensionForMime(mimeType)}`;
+      try {
+        const normalized = await normalizeAudioToWav(blob);
+        if (normalized.duration > 300) {
+          busy = false;
+          showNote("Bản ghi dài hơn giới hạn 5 phút của Gemini. Hãy chia thành đoạn ngắn hơn nhé.");
+          if (field) showMic();
+          return;
+        }
+        uploadBlob = normalized.blob;
+        mimeType = "audio/wav";
+        fileName = `rambler-recording-${Date.now()}.wav`;
+        console.info("Rambler Voice: normalized audio", {
+          durationSeconds: Number(normalized.duration.toFixed(2)),
+          originalBytes: blob.size,
+          uploadBytes: uploadBlob.size,
+          mimeType
+        });
+      } catch (normalizationIssue) {
+        console.warn("Rambler Voice: WAV normalization failed; sending original recording", normalizationIssue);
+      }
+      if (uploadBlob.size > 18 * 1024 * 1024) {
+        busy = false;
+        showNote("File âm thanh sau khi chuẩn hóa quá lớn. Hãy ghi âm đoạn ngắn hơn nhé.");
+        if (field) showMic();
+        return;
+      }
       const reply = await chrome.runtime.sendMessage({
         type: "GEMINI_AUDIO_REQUEST",
-        audioBase64: await blobToBase64(blob),
+        audioBase64: await blobToBase64(uploadBlob),
         mimeType,
-        fileName: `rambler-recording-${Date.now()}.${fileExtensionForMime(mimeType)}`,
+        fileName,
         language: lang,
         fieldContext: snapshot ? snapshot.context : {}
       });
