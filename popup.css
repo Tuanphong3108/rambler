@@ -1,0 +1,154 @@
+:root {
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  width: 320px;
+  margin: 0;
+  padding: 14px;
+  background: #ffffff;
+  color: #241f43;
+  font-family: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid #ded9f5;
+  border-radius: 12px;
+  background: #f4f2ff;
+  color: #4b3fc4;
+  user-select: none;
+}
+
+h1 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.sub {
+  margin: 2px 0 0;
+  color: #6a6390;
+  font-size: 11.5px;
+}
+
+.card {
+  padding: 12px;
+  margin-bottom: 10px;
+  border: 1px solid #e4e1f4;
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 6px 18px rgba(28, 24, 74, 0.08);
+}
+
+.card:last-of-type {
+  margin-bottom: 0;
+}
+
+h2 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #4b3fc4;
+}
+
+.line {
+  margin: 0 0 10px;
+  color: #3b3470;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid #ded9f5;
+  border-radius: 12px;
+  background: #f4f2ff;
+  color: #3b3470;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 120ms ease, box-shadow 120ms ease;
+}
+
+.btn:hover {
+  background: #eae6ff;
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.btn:focus-visible {
+  outline: 2px solid #4b3fc4;
+  outline-offset: 2px;
+}
+
+.btn--primary {
+  border-color: #4b3fc4;
+  background: #4b3fc4;
+  color: #ffffff;
+}
+
+.btn--primary:hover {
+  background: #3f34ab;
+}
+
+.note {
+  margin: 8px 0 0;
+  color: #6a6390;
+  font-size: 11.5px;
+}
+
+.field {
+  display: block;
+}
+
+.field-label {
+  display: block;
+  margin-bottom: 4px;
+  color: #6a6390;
+  font-size: 11.5px;
+}
+
+select {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #ded9f5;
+  border-radius: 12px;
+  background: #f4f2ff;
+  color: #3b3470;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+select:focus-visible {
+  outline: 2px solid #4b3fc4;
+  outline-offset: 2px;
+}

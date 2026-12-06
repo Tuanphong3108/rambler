@@ -1,0 +1,36 @@
+{
+  "manifest_version": 3,
+  "name": "Rambler Voice",
+  "description": "Dictate into any text box and let your own Gemini session tidy the words before they are typed in.",
+  "version": "1.0.2",
+  "permissions": [
+    "storage",
+    "scripting",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "https://gemini.google.com/*"
+  ],
+  "optional_host_permissions": [
+    "https://*/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Rambler Voice",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://gemini.google.com/*"
+      ],
+      "js": [
+        "gemini-bridge.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

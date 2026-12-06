@@ -1,0 +1,175 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap");
+
+.vr-mic,
+.vr-toast,
+.vr-note,
+.vr-mic *,
+.vr-toast *,
+.vr-note * {
+  box-sizing: border-box;
+  font-family: "DM Sans", system-ui, -apple-system, sans-serif;
+}
+
+.vr-ico {
+  font-family: "Material Symbols Rounded", "DM Sans", sans-serif !important;
+  font-size: 20px;
+  line-height: 1;
+  font-weight: normal;
+  font-style: normal;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: nowrap;
+  direction: ltr;
+  display: inline-block;
+  user-select: none;
+  font-variation-settings: "FILL" 0, "wght" 500, "GRAD" 0, "opsz" 24;
+}
+
+/* Mic button ------------------------------------------------------------- */
+
+.vr-mic {
+  position: fixed !important;
+  z-index: 2147483646 !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  width: 36px !important;
+  height: 36px !important;
+  padding: 0;
+  margin: 0;
+  border: 1px solid #ded9f5;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #4b3fc4;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(28, 24, 74, 0.16);
+  transition: background 120ms ease, box-shadow 120ms ease, transform 120ms ease;
+}
+
+.vr-mic:hover {
+  background: #f4f2ff;
+  box-shadow: 0 10px 22px rgba(28, 24, 74, 0.22);
+  transform: translateY(-1px);
+}
+
+.vr-mic:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+.vr-mic:focus-visible {
+  outline: 2px solid #4b3fc4;
+  outline-offset: 2px;
+}
+
+/* Recording toast -------------------------------------------------------- */
+
+.vr-toast {
+  position: fixed !important;
+  z-index: 2147483647 !important;
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  margin: 0;
+  border: 1px solid #e4e1f4;
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 12px 28px rgba(28, 24, 74, 0.2);
+}
+
+.vr-dot {
+  width: 8px;
+  height: 8px;
+  margin: 0 6px 0 8px;
+  border-radius: 50%;
+  background: #4b3fc4;
+  animation: vr-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes vr-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.35;
+    transform: scale(0.7);
+  }
+}
+
+.vr-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  margin: 0;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: #f4f2ff;
+  color: #3b3470;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.vr-btn:hover {
+  background: #eae6ff;
+}
+
+.vr-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.vr-btn:focus-visible {
+  outline: 2px solid #4b3fc4;
+  outline-offset: 2px;
+}
+
+.vr-btn--confirm {
+  background: #4b3fc4;
+  color: #ffffff;
+}
+
+.vr-btn--confirm:hover {
+  background: #3f34ab;
+}
+
+.vr-spinner {
+  width: 18px;
+  height: 18px;
+  margin: 8px 12px;
+  border: 2px solid #ddd8f7;
+  border-top-color: #4b3fc4;
+  border-radius: 50%;
+  animation: vr-spin 0.8s linear infinite;
+}
+
+@keyframes vr-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Plain message ---------------------------------------------------------- */
+
+.vr-note {
+  position: fixed !important;
+  z-index: 2147483647 !important;
+  max-width: 320px;
+  padding: 12px 14px;
+  margin: 0;
+  border: 1px solid #e4e1f4;
+  border-radius: 14px;
+  background: #ffffff;
+  color: #241f43;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.45;
+  box-shadow: 0 12px 28px rgba(28, 24, 74, 0.2);
+}

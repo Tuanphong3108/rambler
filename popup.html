@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <title>Rambler Voice</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <div class="head">
+      <span class="mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="9" y="2" width="6" height="11" rx="3" />
+          <path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8" />
+        </svg>
+      </span>
+      <div>
+        <h1>Rambler Voice</h1>
+        <p class="sub">Nói thay vì gõ, rồi để Gemini làm sạch câu chữ.</p>
+      </div>
+    </div>
+
+    <section class="card">
+      <h2>Nhập bằng giọng nói</h2>
+      <p id="site-state" class="line">Đang kiểm tra trang đang mở…</p>
+      <button id="enable" type="button" class="btn btn--primary" hidden>
+        Bật nhập bằng giọng nói trên trang này
+      </button>
+      <p id="site-note" class="note" hidden></p>
+    </section>
+
+    <section class="card">
+      <h2>Ngôn ngữ bạn nói</h2>
+      <p class="line">Chọn đúng ngôn ngữ để micro nghe đúng chữ.</p>
+      <label class="field">
+        <span class="field-label">Micro nghe bằng</span>
+        <select id="language">
+          <option value="vi-VN">Tiếng Việt</option>
+          <option value="en-US">Tiếng Anh</option>
+          <option value="auto">Theo ngôn ngữ của trang</option>
+        </select>
+      </label>
+      <p id="language-note" class="note" hidden></p>
+    </section>
+
+    <section class="card">
+      <h2>Cửa sổ Gemini</h2>
+      <p class="line">Cửa sổ nhỏ chạy ngầm giữ phiên đăng nhập Gemini của bạn.</p>
+      <button id="open-gemini" type="button" class="btn">Mở cửa sổ Gemini</button>
+      <p id="gemini-note" class="note" hidden></p>
+    </section>
+
+    <script src="popup.js"></script>
+  </body>
+</html>
