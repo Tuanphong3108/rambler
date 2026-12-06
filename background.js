@@ -4,7 +4,7 @@
   var GEMINI_URL_PATTERN = "https://gemini.google.com/*";
   var STORE_KEY = "geminiWindowState";
   var SCHEMA_VERSION = 1;
-  var INSTRUCTION = "H\xE3y l\xE0m s\u1EA1ch v\xE0 bi\xEAn t\u1EADp l\u1EA1i \u0111o\u1EA1n v\u0103n b\u1EA3n chuy\u1EC3n t\u1EEB gi\u1ECDng n\xF3i sau \u0111\xE2y theo phong c\xE1ch c\u1EE7a Google Rambler: lo\u1EA1i b\u1ECF ho\xE0n to\xE0n c\xE1c t\u1EEB th\u1EEBa, t\u1EEB \u0111\u1EC7m (nh\u01B0 \xE0, \u1EDD, th\xEC, l\xE0, ki\u1EC3u nh\u01B0, \u1EEBm...), s\u1EEDa l\u1ED7i ch\xEDnh t\u1EA3, s\u1EAFp x\u1EBFp l\u1EA1i c\xE2u ch\u1EEF cho m\u1EA1ch l\u1EA1c, r\xF5 ngh\u0129a v\xE0 th\xEAm \u0111\u1EA7y \u0111\u1EE7 d\u1EA5u ch\u1EA5m, d\u1EA5u ph\u1EA9y ph\xF9 h\u1EE3p. Tuy\u1EC7t \u0111\u1ED1i KH\xD4NG th\xEAm b\u1EA5t k\u1EF3 c\xE2u m\u1EDF \u0111\u1EA7u, gi\u1EA3i th\xEDch, b\xECnh lu\u1EADn hay g\u1EE3i m\u1EDF n\xE0o kh\xE1c; h\u1EA1n ch\u1EBF t\u1ED1i \u0111a \u0111\u1ECBnh d\u1EA1ng Markdown, ch\u1EC9 tr\u1EA3 v\u1EC1 duy nh\u1EA5t \u0111o\u1EA1n v\u0103n b\u1EA3n \u0111\xE3 \u0111\u01B0\u1EE3c l\xE0m s\u1EA1ch:";
+  var INSTRUCTION = "Hãy biên tập bản chép lời nhận dạng giọng nói thành văn bản tự nhiên, rõ ràng và đúng chính tả. Loại bỏ triệt để các tiếng đệm và dấu hiệu ngập ngừng không mang ý nghĩa như: à, ờ, ừm, ừ, ờm, kiểu như, nói chung là, đại loại là; bỏ từ lặp vô ý, câu bỏ dở và phần tự sửa miệng không cần thiết. Đặc biệt, loại bỏ các tiếng mở đầu hoặc chen ngang như À, Ờ, À khoan khi chúng chỉ là thói quen nói và không đóng góp thông tin. Không được xóa các từ như thì, là, mà, nhé, đó nếu chúng có vai trò ngữ pháp hoặc làm thay đổi ý nghĩa câu. Giữ nguyên toàn bộ thông tin, ý định, sắc thái và trình tự nội dung của người nói; không tự suy diễn, không thêm thông tin mới, không biến câu nói thành văn phong quá trang trọng. Sửa lỗi chính tả, ngữ pháp và dấu câu; nối câu cho mạch lạc, chỉ sắp xếp lại khi thật sự cần thiết. Giữ ngôn ngữ gốc của người nói, kể cả khi có nhiều ngôn ngữ trong cùng đoạn. Không thêm lời chào, lời dẫn, giải thích, nhận xét, tiêu đề, dấu ngoặc kép hay Markdown. Chỉ trả về duy nhất văn bản đã biên tập, không kèm bất kỳ nội dung nào khác:";
   function sleep(ms) {
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
@@ -89,16 +89,38 @@ ${raw.trim()}`;
     }
     return false;
   }
+  async function showGeminiCompact(windowId) {
+    try {
+      await chrome.windows.update(windowId, {
+        state: "normal",
+        left: 0,
+        top: 0,
+        width: 360,
+        height: 240,
+        focused: false
+      });
+    } catch (issue) {
+      console.warn("Rambler Voice: could not show compact Gemini window", issue);
+    }
+  }
+  async function hideGeminiWindow(windowId) {
+    try {
+      await chrome.windows.update(windowId, { state: "minimized" });
+    } catch (issue) {
+      console.warn("Rambler Voice: could not minimize Gemini window", issue);
+    }
+  }
   async function askGemini(raw) {
     const target = await ensureGeminiTab();
-    const ready = await waitForBridge(target.tabId);
-    if (!ready) {
-      return {
-        ok: false,
-        message: "C\u1EEDa s\u1ED5 Gemini ch\u01B0a t\u1EA3i xong. H\xE3y b\u1EA5m bi\u1EC3u t\u01B0\u1EE3ng extension \u0111\u1EC3 m\u1EDF c\u1EEDa s\u1ED5 \u0111\xF3 r\u1ED3i th\u1EED l\u1EA1i."
-      };
-    }
+    await showGeminiCompact(target.windowId);
     try {
+      const ready = await waitForBridge(target.tabId);
+      if (!ready) {
+        return {
+          ok: false,
+          message: "Cửa sổ Gemini chưa tải xong. Hãy thử lại sau khi Gemini đã mở."
+        };
+      }
       const reply = await chrome.tabs.sendMessage(target.tabId, {
         type: "GEMINI_ASK",
         prompt: buildPrompt(raw)
@@ -108,13 +130,16 @@ ${raw.trim()}`;
         return { ok: true, text };
       return {
         ok: false,
-        message: reply?.message ?? "Gemini ch\u01B0a tr\u1EA3 v\u1EC1 n\u1ED9i dung n\xE0o. H\xE3y th\u1EED l\u1EA1i nh\xE9."
+        message: reply?.message ?? "Gemini chưa trả về nội dung nào. Hãy thử lại nhé."
       };
-    } catch {
+    } catch (issue) {
+      console.warn("Rambler Voice: Gemini request failed", issue);
       return {
         ok: false,
-        message: "C\u1EEDa s\u1ED5 Gemini ch\u01B0a s\u1EB5n s\xE0ng. H\xE3y b\u1EA5m bi\u1EC3u t\u01B0\u1EE3ng extension \u0111\u1EC3 m\u1EDF n\xF3 r\u1ED3i th\u1EED l\u1EA1i."
+        message: "Cửa sổ Gemini chưa sẵn sàng hoặc gặp lỗi. Hãy thử lại nhé."
       };
+    } finally {
+      await hideGeminiWindow(target.windowId);
     }
   }
   async function showGeminiWindow() {
