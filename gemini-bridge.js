@@ -1081,32 +1081,54 @@ function snapDoc(cb) {
     }
     return false;
   }
+  async function pasteAudioFile(file) {
+    const editor = await waitForElement(INPUT_SELECTORS, 8000);
+    if (!editor) return { ok: false, message: "Không tìm thấy ô chat Gemini để dán file âm thanh." };
+    try {
+      const transfer = new DataTransfer();
+      transfer.items.add(file);
+      editor.focus();
+      const pasted = editor.dispatchEvent(new ClipboardEvent("paste", {
+        clipboardData: transfer,
+        bubbles: true,
+        cancelable: true
+      }));
+      if (!pasted) {
+        return { ok: false, message: "Gemini đã chặn thao tác paste file âm thanh." };
+      }
+      if (await waitForUploadedFile(file.name, 60000)) return { ok: true };
+      return { ok: false, message: "Gemini không nhận file âm thanh được dán. Có thể giao diện hiện tại không hỗ trợ paste audio." };
+    } catch (issue) {
+      console.warn("Rambler Voice: could not paste audio file", issue);
+      return { ok: false, message: "Không thể giả lập paste file âm thanh vào Gemini." };
+    }
+  }
   async function attachAudioFile(audioBase64, mimeType, fileName) {
     if (!audioBase64 || audioBase64.length > 24 * 1024 * 1024) return { ok: false, message: "File âm thanh trống hoặc quá lớn." };
-    let input = await waitForFileInput(1500);
-    if (!input) {
-      const addButton = findAddFilesButton();
-      if (addButton) addButton.click();
-      input = await waitForFileInput(10000);
-    }
-    if (!input) return { ok: false, message: "Không tìm thấy nút tải file của Gemini. Giao diện Gemini có thể đã thay đổi." };
     try {
       const binary = atob(audioBase64);
       const bytes = new Uint8Array(binary.length);
       for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
       const file = new File([bytes], fileName || "rambler-recording.webm", { type: mimeType || "audio/webm" });
-      const transfer = new DataTransfer();
-      transfer.items.add(file);
-      input.files = transfer.files;
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-      input.dispatchEvent(new Event("change", { bubbles: true }));
-      if (!await waitForUploadedFile(file.name, 60000)) {
-        return { ok: false, message: "Gemini chưa xác nhận file đã tải lên. Hãy kiểm tra cửa sổ Gemini rồi thử lại." };
+      let input = await waitForFileInput(1500);
+      if (!input) {
+        const addButton = findAddFilesButton();
+        if (addButton) addButton.click();
+        input = await waitForFileInput(5000);
       }
-      return { ok: true };
+      if (input) {
+        const transfer = new DataTransfer();
+        transfer.items.add(file);
+        input.files = transfer.files;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+        if (await waitForUploadedFile(file.name, 60000)) return { ok: true };
+        console.warn("Rambler Voice: file input did not confirm upload; trying paste fallback");
+      }
+      return await pasteAudioFile(file);
     } catch (issue) {
       console.warn("Rambler Voice: could not attach audio file", issue);
-      return { ok: false, message: "Không thể đính kèm file âm thanh vào Gemini." };
+      return { ok: false, message: "Không thể đính kèm hoặc paste file âm thanh vào Gemini." };
     }
   }
   async function runAsk(prompt) {
