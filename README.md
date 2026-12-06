@@ -1,10 +1,10 @@
 # Rambler Voice
 
-Version: 1.0.5
+Version: 1.0.6
 
 ## Description
 
-Dictate into text fields on supported websites. Rambler Voice uses your Gemini session to clean up the recognized speech before inserting it into the focused field.
+Dictate into text fields on supported websites. Rambler Voice uses your signed-in Gemini Web session to clean up recognized speech and interpret explicit voice-editing commands for the focused field.
 
 ## Automatic website support
 
@@ -28,7 +28,7 @@ Chrome restricts extensions on certain pages. Rambler Voice cannot run on browse
 1. Focus any supported text field.
 2. Press **Ctrl + Alt + H** or click the microphone button beside the caret.
 3. Speak, then press the check button to send the transcript to Gemini.
-4. Rambler Voice inserts Gemini's cleaned-up text into the original field.
+4. Rambler Voice inserts the cleaned transcript at the original caret, or applies an explicit voice-editing command to the current field.
 
 Use the extension popup to choose the recognition language or open the Gemini window.
 
@@ -39,7 +39,7 @@ Use the extension popup to choose the recognition language or open the Gemini wi
 - Vietnamese dictionary entries mainly cover individual syllables, so names, compound words, technical terms, and context-dependent homophones must be judged from the full sentence. Gemini is instructed to preserve uncertain wording.
 - Third-party licenses and attribution are listed in `THIRD_PARTY_NOTICES.md`.
 
-## Notes
+## Voice editing and Gemini processing\n\n- Gemini receives the raw transcript plus the current field text and selected text so it can distinguish dictation from explicit editing commands.\n- Normal dictation is inserted at the caret; explicit editing commands can replace the field contents. Ambiguous speech is treated as dictation, not as a destructive command.\n- Gemini responses must be valid JSON with an `insert` or `replace` mode. If parsing fails or Gemini is unavailable, Rambler inserts the original transcript instead.\n- The Gemini helper window is brought to the foreground at the top-left while processing, with a larger viewport to give Gemini room to load and render its response; it is minimized after processing.\n\n## Notes
 
 - Speech recognition availability depends on the browser, operating system, microphone permissions, and network.
 - Gemini must be signed in and available in the browser profile.
