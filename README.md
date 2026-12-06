@@ -1,6 +1,6 @@
 # Rambler Voice
 
-Version: 1.0.4
+Version: 1.0.5
 
 ## Description
 
@@ -31,6 +31,13 @@ Chrome restricts extensions on certain pages. Rambler Voice cannot run on browse
 4. Rambler Voice inserts Gemini's cleaned-up text into the original field.
 
 Use the extension popup to choose the recognition language or open the Gemini window.
+
+## Vietnamese spelling hints
+
+- Rambler Voice bundles Typo.js with the Vietnamese Hunspell DauMoi dictionary.
+- The dictionary is used only when the recognition language is Vietnamese. It supplies up to eight possible spelling hints to Gemini; it never edits or replaces words on its own.
+- Vietnamese dictionary entries mainly cover individual syllables, so names, compound words, technical terms, and context-dependent homophones must be judged from the full sentence. Gemini is instructed to preserve uncertain wording.
+- Third-party licenses and attribution are listed in `THIRD_PARTY_NOTICES.md`.
 
 ## Notes
 
