@@ -559,7 +559,7 @@
         type: "GEMINI_AUDIO_REQUEST",
         audioBase64: await blobToBase64(blob),
         mimeType,
-        fileName: `rambler-recording.${fileExtensionForMime(mimeType)}`,
+        fileName: `rambler-recording-${Date.now()}.${fileExtensionForMime(mimeType)}`,
         language: lang,
         fieldContext: snapshot ? snapshot.context : {}
       });
@@ -582,7 +582,7 @@
       await sendAudioToGemini(blob, target, snapshot, lang);
       return;
     }
-    const spoken = `${finalText} ${interimText}`.replace(/\\s+/g, " ").trim();
+    const spoken = `${finalText} ${interimText}`.replace(/\s+/g, " ").trim();
     stopRecognizers();
     finalText = "";
     interimText = "";
