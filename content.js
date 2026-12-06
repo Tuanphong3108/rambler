@@ -11,6 +11,49 @@
   var interimText = "";
   var busy = false;
   var noteTimer = 0;
+  var vietnameseSpellcheckerPromise = null;
+  function getVietnameseSpellchecker() {
+    if (vietnameseSpellcheckerPromise)
+      return vietnameseSpellcheckerPromise;
+    if (typeof Typo === "undefined" || typeof Typo.load !== "function")
+      return Promise.resolve(null);
+    vietnameseSpellcheckerPromise = Typo.load("vi-DauMoi", { dictionaryPath: "dictionaries" }).catch((issue) => {
+      console.warn("Rambler Voice: Vietnamese dictionary unavailable", issue);
+      return null;
+    });
+    return vietnameseSpellcheckerPromise;
+  }
+  async function collectDictionaryHints(text) {
+    try {
+      if (await listenLanguage() !== "vi-VN")
+        return [];
+      const spell = await getVietnameseSpellchecker();
+      if (!spell || !spell.loaded)
+        return [];
+      const tokens = text.match(/[\\p{L}\\p{M}]+(?:[-’'][\\p{L}\\p{M}]+)*/gu) ?? [];
+      const seen = new Set();
+      const hints = [];
+      for (const token of tokens) {
+        if (token.length < 3 || /[-’']/.test(token) || token !== token.toLowerCase())
+          continue;
+        if (!/[\\u00C0-\\u024F\\u1E00-\\u1EFF]/u.test(token))
+          continue;
+        const word = token.normalize("NFC");
+        if (seen.has(word) || spell.check(word))
+          continue;
+        seen.add(word);
+        const suggestions = spell.suggest(word, 3);
+        if (suggestions.length)
+          hints.push({ word, suggestions });
+        if (hints.length >= 8)
+          break;
+      }
+      return hints;
+    } catch (issue) {
+      console.warn("Rambler Voice: dictionary hint generation failed", issue);
+      return [];
+    }
+  }
   function addIconFont() {
     if (document.getElementById(ICON_FONT_ID))
       return;
@@ -408,7 +451,7 @@
     if (field)
       showMic();
   }
-  function sendToGemini() {
+  async function sendToGemini() {
     const spoken = `${finalText} ${interimText}`.replace(/\s+/g, " ").trim();
     stopRecognizers();
     finalText = "";
@@ -422,7 +465,8 @@
     busy = true;
     hideMic();
     showLoadingToast();
-    chrome.runtime.sendMessage({ type: "GEMINI_REQUEST", text: spoken }).then((reply) => {
+    const spellingHints = await collectDictionaryHints(spoken);
+    chrome.runtime.sendMessage({ type: "GEMINI_REQUEST", text: spoken, spellingHints }).then((reply) => {
       busy = false;
       const clean = typeof reply?.text === "string" ? reply.text.trim() : "";
       if (reply?.ok && clean) {
