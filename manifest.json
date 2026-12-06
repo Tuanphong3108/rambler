@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Rambler Voice",
   "description": "Dictate into any text box, clean up speech, and apply voice-editing commands with your Gemini session.",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "permissions": [
     "storage",
     "scripting",
