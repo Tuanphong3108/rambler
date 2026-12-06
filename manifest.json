@@ -44,5 +44,16 @@
       ],
       "run_at": "document_idle"
     }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "dictionaries/vi-DauMoi/vi-DauMoi.aff",
+        "dictionaries/vi-DauMoi/vi-DauMoi.dic"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
   ]
 }
