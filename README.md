@@ -39,7 +39,9 @@ Use the extension popup to choose the recognition language or open the Gemini wi
 - Vietnamese dictionary entries mainly cover individual syllables, so names, compound words, technical terms, and context-dependent homophones must be judged from the full sentence. Gemini is instructed to preserve uncertain wording.
 - Third-party licenses and attribution are listed in `THIRD_PARTY_NOTICES.md`.
 
-## Voice editing and Gemini processing\n\n- Gemini receives the raw transcript plus the current field text and selected text so it can distinguish dictation from explicit editing commands.\n- Normal dictation is inserted at the caret; explicit editing commands can replace the field contents. Ambiguous speech is treated as dictation, not as a destructive command.\n- Gemini responses must be valid JSON with an `insert` or `replace` mode. If parsing fails or Gemini is unavailable, Rambler inserts the original transcript instead.\n- The Gemini helper window is brought to the foreground at the top-left while processing, with a larger viewport to give Gemini room to load and render its response; it is minimized after processing.\n\n## Notes
+## Voice editing and Gemini processing
+
+- Gemini receives the raw transcript plus the current field text and selected text so it can distinguish dictation from explicit editing commands.\n- Normal dictation is inserted at the caret; explicit editing commands can replace the field contents. Ambiguous speech is treated as dictation, not as a destructive command.\n- Gemini responses must be valid JSON with an `insert` or `replace` mode. If parsing fails or Gemini is unavailable, Rambler inserts the original transcript instead.\n- The Gemini helper window is brought to the foreground at the top-left while processing, with a larger viewport to give Gemini room to load and render its response; it is minimized after processing.\n\n## Notes
 
 - Speech recognition availability depends on the browser, operating system, microphone permissions, and network.
 - Gemini must be signed in and available in the browser profile.
